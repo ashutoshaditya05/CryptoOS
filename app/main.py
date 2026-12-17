@@ -1,15 +1,12 @@
-import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from pydantic import AwareDatetime
-from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import data_directory
-from app.database import backtest_runs
-from app.market.models import BITCOIN, Candle, Market, Timeframe, candle_window
+from app.market.models import GOLD, Candle, Market, Timeframe, candle_window
 from app.market.storage import CandleStore, StorageError
 
 MAX_QUERY_CANDLES = 2_000
@@ -39,7 +36,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.get("/markets")
     def markets() -> list[Market]:
-        return [BITCOIN]
+        return [GOLD]
 
     @app.get("/candles")
     def candles(
@@ -54,22 +51,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         if (end - start) // timeframe.duration > MAX_QUERY_CANDLES:
             raise HTTPException(422, f"Limit each query to {MAX_QUERY_CANDLES} candle slots.")
         try:
-            return store.read(BITCOIN, timeframe, start, end)
+            return store.read(GOLD, timeframe, start, end)
         except (SQLAlchemyError, StorageError) as exc:
             raise HTTPException(503, "Candle storage unavailable.") from exc
-
-    @app.get("/backtests/{run_id}")
-    def read_backtest(run_id: str) -> dict:
-        try:
-            with store.engine.connect() as connection:
-                report = connection.scalar(
-                    select(backtest_runs.c.report_json).where(backtest_runs.c.id == run_id)
-                )
-        except SQLAlchemyError as exc:
-            raise HTTPException(503, "Backtest storage unavailable.") from exc
-        if report is None:
-            raise HTTPException(404, "Backtest not found.")
-        return json.loads(report)
 
     return app
 

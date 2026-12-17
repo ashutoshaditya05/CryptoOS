@@ -66,15 +66,15 @@ class Market(BaseModel):
     symbol: str
     base_asset: str
     quote_asset: str
-    instrument_type: Literal["spot"]
+    instrument_type: Literal["perpetual_futures"]
 
 
-BITCOIN = Market(
+GOLD = Market(
     venue="delta_india",
-    symbol="BTC_INR",
-    base_asset="BTC",
-    quote_asset="INR",
-    instrument_type="spot",
+    symbol="XAUTUSD",
+    base_asset="XAUT",
+    quote_asset="USD",
+    instrument_type="perpetual_futures",
 )
 
 

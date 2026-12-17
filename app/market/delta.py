@@ -5,7 +5,7 @@ from typing import Any
 
 import httpx
 
-from app.market.models import BITCOIN, Candle, Market, Timeframe
+from app.market.models import GOLD, Candle, Market, Timeframe
 
 DELTA_URL = "https://api.india.delta.exchange"
 MAX_CANDLES = 2_000
@@ -20,21 +20,21 @@ class DeltaCandleProvider:
         self.client = client
 
     def verify_market(self, market: Market) -> None:
-        if market != BITCOIN:
-            raise DeltaError("Only Delta India BTC_INR spot is configured.")
+        if market != GOLD:
+            raise DeltaError("Only Delta India XAUTUSD perpetual is configured.")
         result = self._get(f"/v2/products/{market.symbol}")
         if (
             not isinstance(result, dict)
             or result.get("symbol") != market.symbol
-            or result.get("contract_type") != "spot"
+            or result.get("contract_type") != market.instrument_type
         ):
-            raise DeltaError(f"Delta did not identify {market.symbol} as a spot product.")
+            raise DeltaError(f"Delta did not identify {market.symbol} as a perpetual product.")
 
     def fetch_candles(
         self, market: Market, timeframe: Timeframe, start: datetime, end: datetime
     ) -> list[Candle]:
-        if market != BITCOIN:
-            raise DeltaError("Only Delta India BTC_INR spot is configured.")
+        if market != GOLD:
+            raise DeltaError("Only Delta India XAUTUSD perpetual is configured.")
         candles = []
         for row in self.history(market.symbol, timeframe, start, end):
             try:

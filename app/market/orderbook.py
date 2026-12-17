@@ -3,7 +3,7 @@ from decimal import Decimal, InvalidOperation
 from heapq import nlargest, nsmallest
 from zlib import crc32
 
-SYMBOL = "BTCUSD"
+SYMBOL = "XAUTUSD"
 QUOTE_DEPTH = 50
 type Level = tuple[Decimal, int]
 type RawLevel = tuple[str, str, int]

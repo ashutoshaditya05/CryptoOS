@@ -13,7 +13,7 @@ from app.backfill import main
 from app.main import create_app
 from app.market.delta import DELTA_URL, DeltaCandleProvider, DeltaError
 from app.market.ingestion import backfill
-from app.market.models import BITCOIN, Candle, Timeframe
+from app.market.models import GOLD, Candle, Timeframe
 from app.market.storage import CandleStore, StorageError
 
 START = datetime(2026, 11, 20, tzinfo=UTC)
@@ -38,8 +38,8 @@ def api_get(data_dir: Path, *requests: tuple[str, dict[str, str] | None]) -> lis
 def bar(index: int, *, close: str = "101", volume: str | None = "2") -> Candle:
     open_time = START + index * STEP
     return Candle(
-        venue=BITCOIN.venue,
-        symbol=BITCOIN.symbol,
+        venue=GOLD.venue,
+        symbol=GOLD.symbol,
         timeframe=FIVE,
         open_time=open_time,
         close_time=open_time + STEP,
@@ -58,14 +58,17 @@ def test_delta_backfill_to_api_is_idempotent(store: CandleStore, migrated_dir: P
     def delta_response(request: httpx.Request) -> httpx.Response:
         assert request.method == "GET"
         assert "api-key" not in request.headers
-        if request.url.path == "/v2/products/BTC_INR":
+        if request.url.path == "/v2/products/XAUTUSD":
             return httpx.Response(
                 200,
-                json={"success": True, "result": {"symbol": "BTC_INR", "contract_type": "spot"}},
+                json={
+                    "success": True,
+                    "result": {"symbol": "XAUTUSD", "contract_type": "perpetual_futures"},
+                },
             )
         assert request.url.path == "/v2/history/candles"
         params = request.url.params
-        assert params["symbol"] == "BTC_INR"
+        assert params["symbol"] == "XAUTUSD"
         assert params["resolution"] == "5m"
         page_start, api_end = int(params["start"]), int(params["end"])
         seen.append((page_start, api_end))
@@ -89,11 +92,11 @@ def test_delta_backfill_to_api_is_idempotent(store: CandleStore, migrated_dir: P
 
     with httpx.Client(base_url=DELTA_URL, transport=httpx.MockTransport(delta_response)) as client:
         provider = DeltaCandleProvider(client)
-        provider.verify_market(BITCOIN)
+        provider.verify_market(GOLD)
         reports = [
             backfill(
                 store,
-                BITCOIN,
+                GOLD,
                 FIVE,
                 START,
                 START + 5 * STEP,
@@ -127,7 +130,7 @@ def test_delta_backfill_to_api_is_idempotent(store: CandleStore, migrated_dir: P
         ),
     )
     assert health.json() == {"status": "ok"}
-    assert markets.json() == [BITCOIN.model_dump(mode="json")]
+    assert markets.json() == [GOLD.model_dump(mode="json")]
     assert response.status_code == 200
     candles = response.json()
     assert [candle["open_time"] for candle in candles] == [
@@ -142,11 +145,11 @@ def test_delta_backfill_to_api_is_idempotent(store: CandleStore, migrated_dir: P
 
 def test_new_data_can_fill_a_previous_gap(store: CandleStore):
     end = START + 3 * STEP
-    store.write_page(BITCOIN, FIVE, START, end, [bar(0), bar(2)])
-    report = backfill(store, BITCOIN, FIVE, START, end, lambda *_: [bar(1)], page_size=3, now=end)
+    store.write_page(GOLD, FIVE, START, end, [bar(0), bar(2)])
+    report = backfill(store, GOLD, FIVE, START, end, lambda *_: [bar(1)], page_size=3, now=end)
     assert report.inserted == 1
     assert report.missing == 0
-    assert store.read(BITCOIN, FIVE, START, end) == [bar(0), bar(1), bar(2)]
+    assert store.read(GOLD, FIVE, START, end) == [bar(0), bar(1), bar(2)]
 
 
 def test_resampling_cli_skips_incomplete_buckets_and_preserves_missing_volume(
@@ -157,7 +160,7 @@ def test_resampling_cli_skips_incomplete_buckets_and_preserves_missing_volume(
 ):
     end = START + 9 * STEP
     source = [bar(index) for index in (0, 1, 2, 3, 5, 6, 7)] + [bar(8, volume=None, close="102")]
-    store.write_page(BITCOIN, FIVE, START, end, source)
+    store.write_page(GOLD, FIVE, START, end, source)
     monkeypatch.setenv("TRADEOS_DATA_DIR", str(migrated_dir))
 
     assert (
@@ -178,7 +181,7 @@ def test_resampling_cli_skips_incomplete_buckets_and_preserves_missing_volume(
     report = json.loads(capsys.readouterr().out)
     assert report["inserted"] == 2
     assert report["missing"] == 1
-    many = store.read(BITCOIN, Timeframe.FIFTEEN_MINUTES, START, end)
+    many = store.read(GOLD, Timeframe.FIFTEEN_MINUTES, START, end)
     assert [candle.open_time for candle in many] == [START, START + 6 * STEP]
     assert (many[0].open, many[0].high, many[0].low, many[0].close, many[0].volume) == (
         Decimal("100"),
@@ -192,24 +195,24 @@ def test_resampling_cli_skips_incomplete_buckets_and_preserves_missing_volume(
 
 def test_conflict_rejects_the_whole_page_and_retry_succeeds(store: CandleStore):
     end = START + 2 * STEP
-    store.write_page(BITCOIN, FIVE, START, end, [bar(1)])
+    store.write_page(GOLD, FIVE, START, end, [bar(1)])
 
     with pytest.raises(StorageError, match="conflicts"):
-        store.write_page(BITCOIN, FIVE, START, end, [bar(0), bar(1, close="102")])
-    assert store.read(BITCOIN, FIVE, START, end) == [bar(1)]
-    result = store.write_page(BITCOIN, FIVE, START, end, [bar(0), bar(1)])
+        store.write_page(GOLD, FIVE, START, end, [bar(0), bar(1, close="102")])
+    assert store.read(GOLD, FIVE, START, end) == [bar(1)]
+    result = store.write_page(GOLD, FIVE, START, end, [bar(0), bar(1)])
     assert (result.inserted, result.duplicates) == (1, 1)
 
 
 def test_concurrent_writers_publish_one_copy(store: CandleStore):
     def write():
-        return store.write_page(BITCOIN, FIVE, START, START + STEP, [bar(0)])
+        return store.write_page(GOLD, FIVE, START, START + STEP, [bar(0)])
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         first = pool.submit(write)
         second = pool.submit(write)
         assert sorted([first.result().inserted, second.result().inserted]) == [0, 1]
-    assert store.read(BITCOIN, FIVE, START, START + STEP) == [bar(0)]
+    assert store.read(GOLD, FIVE, START, START + STEP) == [bar(0)]
 
 
 @pytest.mark.parametrize(
@@ -227,7 +230,7 @@ def test_candle_validation(changes):
         Candle.model_validate(bar(0).model_dump() | changes)
 
 
-def test_delta_retries_public_reads_and_rejects_futures(monkeypatch: pytest.MonkeyPatch):
+def test_delta_retries_public_reads_and_rejects_wrong_contract(monkeypatch: pytest.MonkeyPatch):
     calls = []
     monkeypatch.setattr("app.market.delta.sleep", lambda _: None)
 
@@ -239,14 +242,14 @@ def test_delta_retries_public_reads_and_rejects_futures(monkeypatch: pytest.Monk
             200,
             json={
                 "success": True,
-                "result": {"symbol": "BTC_INR", "contract_type": "perpetual_futures"},
+                "result": {"symbol": "XAUTUSD", "contract_type": "spot"},
             },
         )
 
     with httpx.Client(base_url=DELTA_URL, transport=httpx.MockTransport(fake_delta)) as client:
-        with pytest.raises(DeltaError, match="spot product"):
-            DeltaCandleProvider(client).verify_market(BITCOIN)
-    assert calls == ["/v2/products/BTC_INR"] * 2
+        with pytest.raises(DeltaError, match="perpetual product"):
+            DeltaCandleProvider(client).verify_market(GOLD)
+    assert calls == ["/v2/products/XAUTUSD"] * 2
 
 
 @pytest.mark.parametrize(

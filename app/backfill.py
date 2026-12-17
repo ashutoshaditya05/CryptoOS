@@ -9,7 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.config import data_directory
 from app.market.delta import DELTA_URL, MAX_CANDLES, DeltaCandleProvider, DeltaError
 from app.market.ingestion import backfill
-from app.market.models import BITCOIN, Timeframe, as_utc, candle_window
+from app.market.models import GOLD, Timeframe, as_utc, candle_window
 from app.market.resampling import fetch_resampled, resampling_ratio
 from app.market.storage import CandleStore, StorageError
 
@@ -22,7 +22,7 @@ def parse_datetime(value: str) -> datetime:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Backfill closed Delta India BTC_INR candles.")
+    parser = argparse.ArgumentParser(description="Backfill closed Delta India XAUTUSD candles.")
     parser.add_argument("--timeframe", required=True, type=Timeframe, choices=list(Timeframe))
     parser.add_argument("--start", required=True, type=parse_datetime, help="Inclusive UTC start")
     parser.add_argument("--end", required=True, type=parse_datetime, help="Exclusive UTC end")
@@ -49,12 +49,12 @@ def main(argv: list[str] | None = None) -> int:
         ) as client:
             if args.resample_from is None:
                 provider = DeltaCandleProvider(client)
-                provider.verify_market(BITCOIN)
+                provider.verify_market(GOLD)
                 fetch = provider.fetch_candles
             else:
                 fetch = partial(fetch_resampled, store, source=args.resample_from)
             report = backfill(
-                store, BITCOIN, args.timeframe, args.start, args.end, fetch, page_size=page_size
+                store, GOLD, args.timeframe, args.start, args.end, fetch, page_size=page_size
             )
     except SQLAlchemyError as exc:
         print(

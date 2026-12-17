@@ -67,7 +67,7 @@ async def capture(path: Path, seconds: int) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Record Delta India BTCUSD public market events.")
+    parser = argparse.ArgumentParser(description="Record Delta India XAUTUSD public market events.")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--seconds", type=int, default=600)
     args = parser.parse_args()

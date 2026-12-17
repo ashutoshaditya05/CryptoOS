@@ -1,7 +1,7 @@
 [project]
 name = "tradeos"
 version = "0.1.0"
-description = "Private Bitcoin market data and research foundation"
+description = "Local XAUTUSD strategy research for Delta Exchange India"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.14,<2",
