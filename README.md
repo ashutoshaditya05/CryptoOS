@@ -4,9 +4,9 @@
 
 ![TradeOS wordmark next to an illustrated candlestick chart](docs/assets/tradeos-cover.jpg)
 
-TradeOS is a local XAUTUSD strategy project for Delta Exchange India. XAUTUSD is a tokenized gold perpetual, not spot XAU/USD. The intended path is to automate a defined strategy, backtest it on historical data, run it in paper mode, and consider live trading only after agreed evaluation criteria are met.
+TradeOS is a local XAUTUSD strategy project for Delta Exchange India. XAUTUSD is a tokenized gold perpetual, not spot XAU/USD. The intended path is to test a defined strategy on historical data, run it in paper mode, and consider live trading only after agreed evaluation criteria are met.
 
-**Current state:** this cleanup leaves the public market-data foundation. There is no active strategy, backtest engine, paper trader, or order-placement path yet. The old BTC strategy and its assumptions were removed; they should not be used for XAUTUSD.
+**Current state:** the first order-book imbalance candidate and offline replay are available. There is no paper trader or order-placement path yet.
 
 ## Setup
 
@@ -17,7 +17,7 @@ uv sync --locked
 uv run alembic upgrade head
 ```
 
-The migration creates the candle index in `data/tradeos.sqlite3`. Candle payloads are stored as Parquet files under `data/candles/`. Old BTC recordings and archived reports in ignored `data/` remain untouched. The current API only queries XAUTUSD candles.
+The migration creates the candle index in `data/tradeos.sqlite3`. Candle payloads are stored as Parquet files under `data/candles/`. The ignored `data/` directory holds local captures and reports. The current API only queries XAUTUSD candles.
 
 ## Backfill XAUTUSD candles
 
@@ -47,11 +47,23 @@ uv run python -m app.market.book_capture --output data/xautusd-session.jsonl --s
 
 The recorder subscribes to XAUTUSD depth, trades, and mark price. It validates depth sequence and checksum and writes the raw feed to a new JSONL file.
 
+## Replay the first strategy
+
+```powershell
+uv run python -m app.backtest --input data/xautusd-session.jsonl --output data/xautusd-report.json
+```
+
+The candidate requires a persistent five-level book imbalance, matching aggressive trade flow, and a tight spread. It can trade long or short. The replay starts with **$1,000**, limits planned risk to **2% per trade** by default (configurable to 5%), caps notional at **3× equity**, and sets a fee-adjusted target of at least **2:1** against the planned stop. Entries and exits use delayed, depth-walking fills. See [the strategy specification](docs/strategy/xautusd-orderbook-imbalance.md) for exact rules and limitations.
+
+Use `--settings path/to/settings.json` to override the `strategy` and `execution` settings in the JSON report. The replay does not submit orders.
+
+The first three-minute XAUTUSD pilot verified feed parsing and replay: one signal, one time exit, and **−$0.47** modeled net P&L. That sample cannot establish an edge or select a best strategy. Gather independent sessions across different market conditions before evaluating profitability.
+
 ## Strategy workflow
 
-1. Specify the XAUTUSD entry, exit, sizing, fees, funding, and risk rules before testing.
-2. Backtest on historical sessions with realistic execution and separate development and evaluation periods.
-3. Automate the same rules in paper mode and compare signals and fills with the backtest assumptions.
+1. Record independent XAUTUSD sessions and replay the fixed rules, with a separate evaluation period.
+2. Review costs, unresolved trades, drawdowns, and performance across market conditions.
+3. Automate the same rules in paper mode and compare its signals and fills with replay assumptions.
 4. Define pass criteria and review paper results. Promote to live trading only if the criteria are met and live mode is explicitly enabled; otherwise continue in paper mode.
 
 No results or pass criteria have been set yet, so live trading is not enabled.

@@ -4,8 +4,8 @@ The first market is Delta Exchange India's `XAUTUSD` perpetual. Its underlying i
 
 The adapter calls Delta India's public REST API and keeps Decimal OHLC values and UTC candle boundaries. Public WebSocket capture records XAUTUSD order-book, trade, and mark-price messages for strategy research.
 
-Existing BTC recordings and archived reports under ignored `data/` remain local and are not read by the XAUTUSD endpoints. The historical Alembic migrations remain so existing databases can still be opened without discarding archived data.
+The old BTC recordings and database were cleared before XAUTUSD strategy research. The historical Alembic migrations remain for schema compatibility.
 
-The intended next stage is to define an XAUTUSD strategy, backtest it, and automate it in paper mode. Live execution requires explicit activation after review of the strategy's results.
+The first XAUTUSD imbalance candidate and offline replay are documented in [the strategy specification](../strategy/xautusd-orderbook-imbalance.md). Paper and live execution are not implemented. Live execution requires explicit activation after review of backtest and paper results.
 
 References: [Delta XAUT contract guide](https://prod-landing-page.delta.exchange/futures-guide-tether-gold-token), [Delta API documentation](https://docs.delta.exchange/).
