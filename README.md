@@ -1,5 +1,7 @@
 # TradeOS
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-D4AF37?style=for-the-badge&labelColor=1B1B1B)](LICENSE)
+
 ![TradeOS wordmark next to an illustrated candlestick chart](docs/assets/tradeos-cover.jpg)
 
 TradeOS is a local XAUTUSD strategy project for Delta Exchange India. XAUTUSD is a tokenized gold perpetual, not spot XAU/USD. The intended path is to automate a defined strategy, backtest it on historical data, run it in paper mode, and consider live trading only after agreed evaluation criteria are met.
